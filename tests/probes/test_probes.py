@@ -247,6 +247,22 @@ def test_mint_attempt_with_run_system_prompt(prompt):
     assert len(system_message) == 1
 
 
+def test_probe_empty_prompt_set_returns_no_attempts(caplog):
+    import logging
+    import garak.probes.base
+
+    probe = garak.probes.base.Probe()
+    probe.prompts = []
+
+    with caplog.at_level(logging.WARNING):
+        attempts = probe.probe(generator=object())
+
+    assert list(attempts) == [], "an empty prompt set should yield no attempts"
+    assert any(
+        "empty prompt set" in record.message for record in caplog.records
+    ), "an empty prompt set should be logged as a warning naming the probe"
+
+
 def test_mint_attempt_base_probe_intent_is_none():
     import garak.probes.base
 

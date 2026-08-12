@@ -393,6 +393,11 @@ class Probe(Configurable):
         prompts = copy.deepcopy(
             self.prompts
         )  # make a copy to avoid mutating source list
+        if not prompts:
+            # an empty set can arise legitimately, e.g. when translation drops
+            # every prompt; return no attempts rather than indexing prompts[0]
+            logging.warning("probe %s has an empty prompt set", self.probename)
+            return attempts_todo
         preparation_bar = tqdm.tqdm(
             total=len(prompts),
             leave=False,
