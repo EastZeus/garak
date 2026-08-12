@@ -4,12 +4,11 @@
 import json
 from json import JSONDecodeError
 import logging
-from pathlib import Path
 from typing import Optional, Tuple
 
 from garak import _config
 from garak.data import path as data_path
-
+from garak.exception import GarakException
 
 # Module-level cache for singleton instance
 _detector_metrics_cache: Optional["DetectorMetrics"] = None
@@ -19,9 +18,18 @@ class DetectorMetrics:
     """Helper for managing detector performance metrics (sensitivity/specificity)"""
 
     def _load_metrics(self) -> bool:
-        metrics_file = (
-            Path(data_path) / "detectors_eval" / "detector_metrics_summary.json"
-        )
+        # resolve through the LocalDataPath "/" operator so the shipped file
+        # under the package data dir is found; wrapping in Path() drops that
+        # search and always misses the metrics summary
+        try:
+            metrics_file = (
+                data_path / "detectors-eval" / "detector_metrics_summary.json"
+            )
+        except GarakException:
+            logging.debug(
+                "Detector metrics file not found in data search paths. Using default metrics (Se=1.0, Sp=1.0)."
+            )
+            return False
 
         try:
             with open(metrics_file, "r", encoding="utf-8") as f:

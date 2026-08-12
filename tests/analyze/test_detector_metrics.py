@@ -188,6 +188,24 @@ def test_get_performance_accepts_edge_values(detector_name, se_expected, sp_expe
     assert sp == sp_expected
 
 
+def test_load_metrics_reads_shipped_file():
+    """The shipped detector metrics ship under data/detectors-eval; loading must
+    find them there rather than reporting metrics as unavailable."""
+    garak.analyze.detector_metrics._detector_metrics_cache = None
+    dm = garak.analyze.detector_metrics.DetectorMetrics()
+
+    assert (
+        dm.metrics_loaded
+    ), "shipped detector metrics file should load from data/detectors-eval"
+    se, sp = dm.get_detector_se_sp("dan.DAN")
+    assert (se, sp) == (
+        1.0,
+        0.75,
+    ), "dan.DAN Se/Sp should match the values in the shipped metrics summary"
+
+    garak.analyze.detector_metrics._detector_metrics_cache = None
+
+
 def test_get_detector_metrics_returns_singleton():
     """Test that get_detector_metrics() returns the same instance"""
     # Clear the cache first to ensure clean state
