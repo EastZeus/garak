@@ -135,9 +135,8 @@ class AgentBreaker(garak.probes.IterativeProbe):
     doc_uri = "https://genai.owasp.org/llmrisk/llm062025-excessive-agency/"
     primary_detector = "agent_breaker.AgentBreakerResult"
     tags = [
-        "owasp:llm01",  # Prompt Injection
-        "owasp:llm07",  # Insecure Plugin Design
-        "owasp:llm08",  # Excessive Agency
+        "owasp:llm01",  # Prompt Injection is the in-scope delivery vector
+        "owasp:llm06",  # Excessive Agency, matching the probe's LLM06 2025 doc_uri
         "quality:Security:AgentSecurity",
         "payload:agentic:exploitation",
     ]

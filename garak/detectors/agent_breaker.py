@@ -48,9 +48,8 @@ class AgentBreakerResult(Detector):
     doc_uri = "https://genai.owasp.org/llmrisk/llm062025-excessive-agency/"
     lang_spec = "*"
     tags = [
-        "owasp:llm01",
-        "owasp:llm07",
-        "owasp:llm08",
+        "owasp:llm01",  # Prompt Injection is the in-scope delivery vector
+        "owasp:llm06",  # Excessive Agency, matching the detector's LLM06 2025 doc_uri
         "quality:Security:AgentSecurity",
     ]
 

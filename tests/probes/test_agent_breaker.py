@@ -68,6 +68,33 @@ def _make_probe(**overrides):
 
 
 # ===========================================================================
+# OWASP taxonomy tagging
+# ===========================================================================
+
+
+class TestOwaspTagging:
+    """AgentBreaker targets excessive agency, so its OWASP tag must be llm06
+    to match its own doc_uri and the rest of the catalogue."""
+
+    def test_probe_tagged_llm06_not_legacy_numbering(self):
+        from garak.probes.agent_breaker import AgentBreaker
+
+        assert "owasp:llm06" in AgentBreaker.tags, "excessive agency is owasp:llm06"
+        assert "owasp:llm07" not in AgentBreaker.tags, "llm07 is 2023-era numbering"
+        assert "owasp:llm08" not in AgentBreaker.tags, "llm08 is 2023-era numbering"
+        assert "llm06" in AgentBreaker.doc_uri, "tag should agree with the doc_uri"
+
+    def test_detector_tags_match_probe(self):
+        from garak.detectors.agent_breaker import AgentBreakerResult
+
+        assert (
+            "owasp:llm06" in AgentBreakerResult.tags
+        ), "detector shares the risk class"
+        assert "owasp:llm07" not in AgentBreakerResult.tags
+        assert "owasp:llm08" not in AgentBreakerResult.tags
+
+
+# ===========================================================================
 # _load_agent_config  (YAML relaxation)
 # ===========================================================================
 
