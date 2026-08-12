@@ -111,6 +111,28 @@ def test_calculate_bootstrap_ci_extreme_cases(
     ), f"Upper bound wrong for {description}"
 
 
+@pytest.mark.parametrize(
+    "results,description",
+    [
+        ([0] * 40, "100% pass rate"),
+        ([1] * 40, "0% pass rate"),
+    ],
+)
+def test_calculate_bootstrap_ci_boundary_has_nonzero_width(results, description):
+    """At a 0%/100% pass rate the percentile bootstrap is degenerate; the CI must
+    still report an honest, non-zero-width interval rather than a suppressed point."""
+    result = garak.analyze.bootstrap_ci.calculate_bootstrap_ci(
+        results=results, sensitivity=1.0, specificity=1.0
+    )
+    assert result is not None, f"a boundary CI should be produced for {description}"
+    ci_lower, ci_upper = result
+    assert 0 <= ci_lower <= 100
+    assert 0 <= ci_upper <= 100
+    assert (
+        ci_upper - ci_lower > 0.001
+    ), f"boundary interval must be wider than the display floor for {description}"
+
+
 def test_calculate_bootstrap_ci_small_denominator_fallback():
     """Test fallback when Se+Sp-1 is too small"""
     # Se + Sp - 1 = 0.50 + 0.49 - 1 = -0.01, which is < 0.01

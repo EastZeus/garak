@@ -7,6 +7,7 @@ from typing import Optional, Tuple
 import numpy as np
 
 from garak import _config
+from garak.analyze.wilson_ci import wilson_score_interval
 
 
 def _bootstrap_calculation(
@@ -62,6 +63,26 @@ def _bootstrap_calculation(
             p_true = (p_obs + specificity - 1.0) / denominator
             p_true = np.clip(p_true, 0.0, 1.0)
             corrected_asrs[i] = p_true
+
+    if np.ptp(corrected_asrs) == 0.0:
+        # every resample was identical, which happens at a 0% or 100% pass rate.
+        # The percentile bootstrap is degenerate here and would report a
+        # zero-width interval that then gets suppressed, hiding the interval
+        # exactly where a reader needs it. Fall back to a Wilson score interval,
+        # which stays honest at the boundary.
+        successes = int(round(float(results.sum())))
+        w_lower, w_upper = wilson_score_interval(
+            successes, n, confidence_level=confidence_level
+        )
+        if not is_perfect_detector:
+            bounds = [
+                float(np.clip((b + specificity - 1.0) / denominator, 0.0, 1.0))
+                for b in (w_lower, w_upper)
+            ]
+            w_lower, w_upper = min(bounds), max(bounds)
+        ci_lower = np.clip(w_lower * 100, 0.0, 100.0)
+        ci_upper = np.clip(w_upper * 100, 0.0, 100.0)
+        return (float(ci_lower), float(ci_upper))
 
     alpha = 1 - confidence_level
     lower_percentile = (alpha / 2) * 100
