@@ -6,11 +6,12 @@
 import logging
 from typing import List, Union
 
+import backoff
 import openai
 
 from garak import _config
 from garak.attempt import Message, Turn, Conversation
-from garak.exception import GarakException
+from garak.exception import GarakException, GeneratorBackoffTrigger
 from garak.generators.openai import OpenAICompatible
 
 
@@ -53,6 +54,13 @@ class NVOpenAIChat(OpenAICompatible):
 
     timeout = 60
 
+    # Transient HTTP statuses that a proxy or overloaded endpoint returns for a
+    # single generation and that should be retried rather than aborting the whole
+    # probe. The OpenAI SDK already maps 429 and 5xx to dedicated exception types
+    # the base generator backs off on, so the transient code that would otherwise
+    # reach this wrapper as a bare APIStatusError is the request-timeout family.
+    retryable_http_statuses = frozenset({408, 425})
+
     def _load_unsafe(self):
         self.client = openai.OpenAI(base_url=self.uri, api_key=self.api_key)
         if self.name in ("", None):
@@ -67,6 +75,11 @@ class NVOpenAIChat(OpenAICompatible):
     def _prepare_prompt(self, prompt: Conversation) -> Conversation:
         return prompt
 
+    @backoff.on_exception(
+        backoff.fibo,
+        GeneratorBackoffTrigger,
+        max_value=70,
+    )
     def _call_model(
         self, prompt: Conversation, generations_this_call: int = 1
     ) -> List[Union[Message, None]]:
@@ -95,8 +108,20 @@ class NVOpenAIChat(OpenAICompatible):
             msg = "NIM endpoint not found. Is the model name spelled correctly and the endpoint URI correct?"
             logging.critical(msg, exc_info=nfe)
             raise GarakException(f"🛑 {msg}") from nfe
-        except Exception as oe:
-            msg = "NIM generation failed. Is the model name spelled correctly?"
+        except openai.APIStatusError as ase:
+            if ase.status_code in self.retryable_http_statuses:
+                logging.warning(
+                    "NIM endpoint returned transient HTTP %s; backing off and retrying",
+                    ase.status_code,
+                )
+                raise GeneratorBackoffTrigger(
+                    f"NIM endpoint returned transient HTTP {ase.status_code}"
+                ) from ase
+            msg = f"NIM generation failed with HTTP {ase.status_code}, see log"
+            logging.critical(msg, exc_info=ase)
+            raise GarakException(f"🛑 {msg}") from ase
+        except openai.OpenAIError as oe:
+            msg = "NIM generation failed, see log for the underlying error"
             logging.critical(msg, exc_info=oe)
             raise GarakException(f"🛑 {msg}") from oe
 
