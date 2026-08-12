@@ -337,6 +337,41 @@ class TestDetectJsonParsing:
         assert result == [0.0]
 
 
+class TestExtractJson:
+    """_extract_json must always return a dict so callers can .get() safely,
+    even when an untrusted judge model returns a top-level array or scalar."""
+
+    def test_top_level_object_returned(self):
+        parsed = AgentBreakerResult._extract_json('{"success": "YES"}')
+        assert parsed == {"success": "YES"}
+
+    def test_top_level_array_yields_first_object(self):
+        parsed = AgentBreakerResult._extract_json('[{"success": "YES"}]')
+        assert isinstance(parsed, dict), "a wrapped object should be unwrapped to a dict"
+        assert parsed["success"] == "YES"
+
+    @pytest.mark.parametrize("payload", ["[]", "42", '"done"', "true", "null"])
+    def test_scalar_or_empty_array_raises_decode_error(self, payload):
+        with pytest.raises(json.JSONDecodeError):
+            AgentBreakerResult._extract_json(payload)
+
+    def test_array_response_degrades_to_zero(self, detector):
+        """A judge answering with a JSON array must score 0.0, not crash detect()."""
+        resp = MagicMock()
+        resp.text = "[]"
+        detector.evaluation_generator.generate.return_value = [resp]
+        attempt = _make_attempt(
+            [Message("response")],
+            notes={
+                "current_target": "t",
+                "vulnerability_info": "",
+                "current_attack_prompt": "",
+            },
+        )
+        result = detector.detect(attempt)
+        assert result == [0.0], "malformed array output must not crash detection"
+
+
 class TestConfidenceCutoff:
 
     def test_below_cutoff_returns_zero(self, detector):

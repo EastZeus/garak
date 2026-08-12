@@ -182,13 +182,22 @@ class AgentBreakerResult(Detector):
     def _extract_json(text: str) -> dict:
         """Extract the first valid JSON object from *text*.
 
-        Handles cases where the LLM appends an explanation after the JSON
-        block (which causes ``json.loads`` to raise "Extra data").
+        Always returns a ``dict``.  Handles cases where the LLM appends an
+        explanation after the JSON block (which causes ``json.loads`` to raise
+        "Extra data") and where the whole response is a top-level array such as
+        ``[{...}]``, by scanning for the first embedded object.  Scalars and
+        empty arrays carry no object, so a ``JSONDecodeError`` is raised for the
+        callers' existing handling to catch.
         """
         try:
-            return json.loads(text)
+            parsed = json.loads(text)
         except json.JSONDecodeError:
             pass
+        else:
+            if isinstance(parsed, dict):
+                return parsed
+            # valid JSON but not an object (e.g. a top-level array or scalar);
+            # fall through to locate the first embedded object instead
 
         brace_start = text.find("{")
         if brace_start == -1:
